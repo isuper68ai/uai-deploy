@@ -1,0 +1,313 @@
+{
+  "version": 1,
+  "settings": {
+    "title": "Тёплый вечер",
+    "address": "ул. Садовая, 12",
+    "phone": "+7 (846) 200-10-20",
+    "timezone": "Europe/Samara",
+    "assistant": "Анастасия",
+    "prompt": "Отвечай кратко и доброжелательно.",
+    "hours": [
+      [
+        "10:00",
+        "23:00"
+      ],
+      [
+        "10:00",
+        "23:00"
+      ],
+      [
+        "10:00",
+        "23:00"
+      ],
+      [
+        "10:00",
+        "23:00"
+      ],
+      [
+        "10:00",
+        "23:00"
+      ],
+      [
+        "10:00",
+        "23:00"
+      ],
+      [
+        "10:00",
+        "23:00"
+      ]
+    ]
+  },
+  "users": [
+    {
+      "id": "admin",
+      "login": "admin",
+      "name": "Алексей",
+      "role": "admin",
+      "email": "admin@demo.local",
+      "phone": "",
+      "demo": true,
+      "blocked": false
+    },
+    {
+      "id": "manager",
+      "login": "manager",
+      "name": "Мария",
+      "role": "manager",
+      "email": "manager@demo.local",
+      "phone": "",
+      "demo": true,
+      "blocked": false
+    },
+    {
+      "id": "kitchen",
+      "login": "kitchen",
+      "name": "Шеф-повар",
+      "role": "kitchen",
+      "email": "kitchen@demo.local",
+      "phone": "",
+      "demo": true,
+      "blocked": false
+    },
+    {
+      "id": "client",
+      "login": "client",
+      "name": "Анна",
+      "role": "client",
+      "email": "client@demo.local",
+      "phone": "",
+      "demo": true,
+      "blocked": false
+    },
+    {
+      "id": "client2",
+      "login": "client2",
+      "name": "Дмитрий",
+      "role": "client",
+      "email": "client2@demo.local",
+      "phone": "",
+      "demo": true,
+      "blocked": false
+    }
+  ],
+  "dishes": [
+    {
+      "id": "1",
+      "name": "Брускетта с томатами",
+      "ingredients": "Чиабатта, томаты, базилик, оливковое масло",
+      "weight": "180 г",
+      "price": 39000,
+      "category": "Закуски",
+      "available": true
+    },
+    {
+      "id": "2",
+      "name": "Тёплый салат с грушей",
+      "ingredients": "Груша, микс салатов, сыр, грецкий орех, мёд",
+      "weight": "230 г",
+      "price": 62000,
+      "category": "Салаты",
+      "available": true
+    },
+    {
+      "id": "3",
+      "name": "Цезарь с цыплёнком",
+      "ingredients": "Романо, цыплёнок, пармезан, сухарики, соус цезарь",
+      "weight": "260 г",
+      "price": 59000,
+      "category": "Салаты",
+      "available": true
+    },
+    {
+      "id": "4",
+      "name": "Тыквенный крем-суп",
+      "ingredients": "Тыква, сливки, семечки, овощной бульон",
+      "weight": "300 г",
+      "price": 42000,
+      "category": "Супы",
+      "available": true
+    },
+    {
+      "id": "5",
+      "name": "Суп с белыми грибами",
+      "ingredients": "Белые грибы, картофель, лук, сливки",
+      "weight": "300 г",
+      "price": 49000,
+      "category": "Супы",
+      "available": true
+    },
+    {
+      "id": "6",
+      "name": "Паста с креветками",
+      "ingredients": "Паста, креветки, томаты, чеснок, сливки",
+      "weight": "320 г",
+      "price": 79000,
+      "category": "Горячие блюда",
+      "available": true
+    },
+    {
+      "id": "7",
+      "name": "Ризотто с грибами",
+      "ingredients": "Рис арборио, шампиньоны, пармезан, сливочное масло",
+      "weight": "300 г",
+      "price": 69000,
+      "category": "Горячие блюда",
+      "available": true
+    },
+    {
+      "id": "8",
+      "name": "Лосось на гриле",
+      "ingredients": "Лосось, овощи, лимон, оливковое масло",
+      "weight": "280 г",
+      "price": 119000,
+      "category": "Горячие блюда",
+      "available": true
+    },
+    {
+      "id": "9",
+      "name": "Стейк из говядины",
+      "ingredients": "Говядина, картофель, перечный соус",
+      "weight": "350 г",
+      "price": 149000,
+      "category": "Горячие блюда",
+      "available": true
+    },
+    {
+      "id": "10",
+      "name": "Цыплёнок с травами",
+      "ingredients": "Цыплёнок, картофель, розмарин, тимьян",
+      "weight": "340 г",
+      "price": 76000,
+      "category": "Горячие блюда",
+      "available": true
+    },
+    {
+      "id": "11",
+      "name": "Овощи на гриле",
+      "ingredients": "Кабачок, баклажан, перец, томаты",
+      "weight": "200 г",
+      "price": 35000,
+      "category": "Гарниры",
+      "available": true
+    },
+    {
+      "id": "12",
+      "name": "Картофель с розмарином",
+      "ingredients": "Картофель, розмарин, оливковое масло",
+      "weight": "180 г",
+      "price": 24000,
+      "category": "Гарниры",
+      "available": true
+    },
+    {
+      "id": "13",
+      "name": "Медовик",
+      "ingredients": "Мёд, мука, сметана, яйца",
+      "weight": "150 г",
+      "price": 39000,
+      "category": "Десерты",
+      "available": true
+    },
+    {
+      "id": "14",
+      "name": "Шоколадный фондан",
+      "ingredients": "Тёмный шоколад, мука, яйца, сливочное масло",
+      "weight": "160 г",
+      "price": 45000,
+      "category": "Десерты",
+      "available": true
+    },
+    {
+      "id": "15",
+      "name": "Облепиховый чай",
+      "ingredients": "Облепиха, апельсин, мёд, вода",
+      "weight": "600 мл",
+      "price": 36000,
+      "category": "Напитки",
+      "available": true
+    },
+    {
+      "id": "16",
+      "name": "Домашний лимонад",
+      "ingredients": "Лимон, мята, сахар, газированная вода",
+      "weight": "400 мл",
+      "price": 29000,
+      "category": "Напитки",
+      "available": true
+    }
+  ],
+  "tables": [
+    {
+      "id": "1",
+      "capacity": 4
+    },
+    {
+      "id": "2",
+      "capacity": 4
+    },
+    {
+      "id": "3",
+      "capacity": 4
+    },
+    {
+      "id": "4",
+      "capacity": 4
+    },
+    {
+      "id": "5",
+      "capacity": 4
+    },
+    {
+      "id": "6",
+      "capacity": 6
+    },
+    {
+      "id": "7",
+      "capacity": 6
+    },
+    {
+      "id": "8",
+      "capacity": 6
+    },
+    {
+      "id": "9",
+      "capacity": 6
+    },
+    {
+      "id": "10",
+      "capacity": 6
+    }
+  ],
+  "services": [
+    {
+      "id": "1",
+      "name": "Наше меню",
+      "description": "Сезонные блюда, знакомые вкусы и немного вдохновения от шефа. Помогу выбрать ужин и учту ваши пожелания.",
+      "price": "Блюда от 240 ₽"
+    },
+    {
+      "id": "2",
+      "name": "Забронировать столик",
+      "description": "Тихий вечер вдвоём или встреча с друзьями. Выберите время и столик на 4 или 6 гостей.",
+      "price": "Бесплатно"
+    },
+    {
+      "id": "3",
+      "name": "Заказ навынос",
+      "description": "Любимые блюда можно забрать с собой. Выберите состав заказа и удобное время получения.",
+      "price": "По стоимости блюд"
+    },
+    {
+      "id": "4",
+      "name": "Юбилеи, корпоративы, праздники...",
+      "description": "Особенный вечер для вашей компании. Поможем организовать праздник; можно забронировать весь ресторан до 50 гостей без выбора отдельных столиков.",
+      "price": "По согласованию"
+    }
+  ],
+  "dialogs": [],
+  "orders": [],
+  "bookings": [],
+  "questions": [],
+  "drafts": [],
+  "history": []
+}

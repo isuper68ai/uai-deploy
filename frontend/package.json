@@ -1,0 +1,1 @@
+{"name":"warm-evening-demo","private":true,"type":"module","engines":{"node":"24.x"},"scripts":{"dev":"vite","build":"vite build","preview":"vite preview"},"devDependencies":{"vite":"^7.3.0"}}
