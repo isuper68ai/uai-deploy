@@ -1,6 +1,6 @@
 import {update,changes,importState} from './store.js';
 import {roles,statuses,uid,money,normalize,contactKey,fail,orderDetails,bookingDetails,transitions,addHistory,restaurantNow} from './domain.js';
-import {escape as e,button,field,form,options,auth,home,editor,recordForm,settings,label} from './views.js';
+import {escape as e,button,field,form,options,auth,home,editor,recordForm,settings,label,addHours} from './views.js';
 import {requestReply} from './chat.js';
 
 const root = document.querySelector('#app');
@@ -10,6 +10,7 @@ let dialogId = sessionStorage.getItem('dialog');
 let guest = sessionStorage.getItem('guest') ?? uid();
 sessionStorage.setItem('guest',guest);
 let notice = '';
+const menuFilter = {category:'',query:''};
 const user = data => data.users.find(item=>item.id===userId&&!item.blocked&&!item.deleted);
 const staff = account => ['admin','manager'].includes(account?.role);
 const customer = account => account?.role !== 'kitchen';
@@ -33,6 +34,11 @@ function logIn(id) {
   if (id) sessionStorage.setItem('user',id);
   else sessionStorage.removeItem('user');
 }
+function createDialog(data,account) {
+  const dialog={id:uid(),title:'Новый диалог',userId:account?.id,guest:account?undefined:guest,messages:[],createdAt:new Date().toISOString()};
+  data.dialogs.push(dialog);
+  return dialog;
+}
 function current(data,create=false) {
   const account=user(data);
   const selected=get(data,'dialogs',dialogId);
@@ -40,9 +46,7 @@ function current(data,create=false) {
   if (!create) return data.dialogs.findLast(item=>own(item,account));
   const recent=data.dialogs.findLast(item=>own(item,account));
   if (recent) return recent;
-  const dialog={id:uid(),title:'Новый диалог',userId:account?.id,guest:account?undefined:guest,messages:[]};
-  data.dialogs.push(dialog);
-  return dialog;
+  return createDialog(data,account);
 }
 function say(dialog,role,author,text,draft) {
   dialog.messages.push({role,author,text,draft,time:new Date().toISOString()});
@@ -78,10 +82,29 @@ function tab(path,section) {
 function draftView(id) {
   const draft=get(state,'drafts',id);
   if (!draft) return '';
-  const summary=draft.kind==='order' ? draft.details.items.map(item=>`${item.name} × ${item.quantity}`).join(', ')+' · '+money(draft.details.total)
-    : draft.kind==='booking' ? `${draft.payload.start.replace('T',' ')} — ${draft.payload.end.slice(11)} · ${draft.payload.whole?'весь ресторан':'стол № '+draft.payload.table}`
-    : draft.payload.text;
-  return `<div class="draft-card"><p>${e(summary)}</p>${draft.result?'<p class="draft-confirmed">Подтверждено</p>':button('Подтвердить','confirm',id)}</div>`;
+  const {kind,payload,details,result}=draft;
+  const title={order:'Ваш заказ',booking:'Ваше бронирование',question:'Вопрос менеджеру'}[kind];
+  let summary;
+  if (kind==='order') {
+    summary=`<ul>${details.items.map(item=>`<li>${e(item.name)} × ${item.quantity} — ${money(item.price*item.quantity)}</li>`).join('')}</ul>
+    <p>Получение: ${payload.fulfillment==='hall'?'В зале, стол № '+e(payload.table):'Навынос'}</p><p>К ${e(payload.time.replace('T',' '))}</p><p><strong>Итого: ${money(details.total)}</strong></p>`;
+  } else if (kind==='booking') {
+    summary=`<p class="booking-table-caption">${payload.whole?'Весь ресторан':payload.table?'Выбран стол № '+e(payload.table):'Выберите столик на плане'}</p>
+    <p>Гостей: ${e(payload.guests)}</p><p>${e(payload.start.replace('T',' '))} — ${e(payload.end.replace('T',' '))}</p>`;
+    if (!payload.whole&&!result) {
+      const available=new Set(availableTables(state,payload));
+      const rows=Array.from({length:Math.ceil(state.tables.length/5)},(_,row)=>`<div class="inline-table-row">${state.tables.slice(row*5,row*5+5).map(table=>{
+        const selected=payload.table===table.id;
+        const free=available.has(table.id);
+        return `<button type="button" class="inline-table ${selected?'selected':''}" data-action="draft-table" data-id="${e(id)}" data-table="${e(table.id)}" aria-pressed="${selected}" aria-label="Стол № ${e(table.id)}, ${table.capacity} места" ${free?'':'disabled'}><strong>№ ${e(table.id)}</strong><span>${table.capacity} места</span><small>${selected&&free?'Выбран':free?'Свободен':'Недоступен'}</small></button>`;
+      }).join('')}</div>`).join('');
+      summary+=`<div class="inline-floor-plan" role="group" aria-label="План зала"><div class="window-line">ПАНОРАМНЫЕ ОКНА</div>${rows}</div>`;
+    }
+  } else summary=`<p>${e(payload.text)}</p>`;
+  const action=result?`<p class="draft-confirmed">Подтверждено · № ${e(result.slice(0,8))}</p>`:!user(state)?
+    '<p class="quiet">Для оформления войдите или зарегистрируйтесь. Диалог сохранится.</p><a class="btn-primary" href="/login">Войти и продолжить</a>':
+    `<button type="button" class="btn-primary" data-action="confirm" data-id="${e(id)}" ${kind==='booking'&&!payload.whole&&!payload.table?'disabled':''}>${{order:'Подтвердить заказ',booking:'Подтвердить бронирование',question:'Передать менеджеру'}[kind]}</button>`;
+  return `<div class="draft-card"><h3>${title}</h3>${summary}${payload.comment?`<p>Пожелания: ${e(payload.comment)}</p>`:''}${action}</div>`;
 }
 function catalog(section) {
   return `<div class="panel section-card"><details><summary>Добавить</summary>${editor(section)}</details></div>
@@ -89,14 +112,14 @@ function catalog(section) {
   ${state[section].filter(item=>!item.deleted).map(item=>`<details class="panel section-card" data-search="${e([item.name,item.ingredients,item.login,item.email,item.phone].join(' '))}"><summary>${e(item.name)} ${item.role?'· '+roles[item.role]:''}</summary>
   ${editor(section,item)} ${button('Удалить','delete',item.id,`data-section="${section}"`)}</details>`).join('')}`;
 }
-function overview(section,account,mine) {
-  const rows=state[section].filter(item=>allowed(item,account,section)&&(!mine||item.userId===account.id));
+function overview(section,account) {
+  const rows=state[section].filter(item=>allowed(item,account,section));
   const filters=Object.entries(statuses[section]).map(([id,title])=>`<option value="${id}">${e(title)}</option>`).join('');
   return `<div class="filter-bar"><label class="field">Статус<select data-filter="status"><option value="">Все</option>${filters}</select></label>
   <label class="field">Поиск<input data-filter="records" type="search"></label>
   ${section!=='questions'?'<label class="field">Дата<input data-filter="date" type="date"></label>':''}
   ${section==='orders'?'<label class="field">Оплата<select data-filter="paid"><option value="">Все</option><option value="true">Оплачен</option><option value="false">Не оплачен</option></select></label><label class="field">Получение<select data-filter="fulfillment"><option value="">Все</option><option value="hall">В зале</option><option value="takeaway">Навынос</option></select></label><label class="field">Канал<select data-filter="channel"><option value="">Все</option><option value="online">Онлайн</option><option value="offline">Вручную</option></select></label>':''}
-  ${staff(account)&&!mine&&section!=='questions'?button('Добавить вручную',section==='orders'?'order':'booking','','data-manual="1"'):''}</div>
+  ${staff(account)&&section!=='questions'?button('Добавить вручную',section==='orders'?'order':'booking','','data-manual="1"'):''}</div>
   <div class="record-grid">${rows.map(item=>detail(section,item,account)).join('') || '<p>Записей пока нет.</p>'}</div>`;
 }
 function detail(section,item,account) {
@@ -120,57 +143,105 @@ function detail(section,item,account) {
   <div class="button-row">${transitions(section,item,account.role).map(status=>button(label(section,status),'status',item.id,`data-section="${section}" data-status="${status}"`)).join('')}</div>
   ${history.length?`<details><summary>История</summary><ul>${history.map(entry=>`<li>${e(entry.description)} · ${e(new Date(entry.time).toLocaleString('ru'))}</li>`).join('')}</ul></details>`:''}</article>`;
 }
+function clientRecords(section,account) {
+  let cards=[];
+  if (section==='dialogs') {
+    cards=state.dialogs.filter(dialog=>own(dialog,account)&&dialog.messages.length).toReversed().map(dialog=>{
+      const date=dialog.createdAt??dialog.messages[0]?.time;
+      return `<article class="panel record-card"><h2>${e(dialog.title)}</h2>
+      ${date?`<p class="quiet">${e(new Date(date).toLocaleString('ru'))}</p>`:''}
+      ${button('Продолжить диалог','open-dialog',dialog.id)}</article>`;
+    });
+  } else if (statuses[section]) {
+    cards=state[section].filter(item=>item.userId===account.id).toReversed().map(item=>{
+      const number=e(item.id.slice(0,8));
+      const badge=`<span class="status status-${e(item.status)}">${e(label(section,item.status))}</span>`;
+      const path='/'+section+'/'+encodeURIComponent(item.id);
+      if (section==='orders') return `<article class="panel record-card"><div class="record-heading"><h2>Заказ № ${number}</h2>${badge}</div>
+      <p>${item.fulfillment==='hall'?'В зале · стол № '+e(item.table):'Навынос'} · ${item.channel==='offline'?'Вручную':'Онлайн'}</p><p>К ${e(item.time.replace('T',' '))}</p>
+      <p class="record-total">${money(item.total)} <small>${item.paid?'Оплачен':'Не оплачен'}</small></p><a class="btn-secondary" href="${path}">Открыть заказ</a>
+      ${item.status==='new'?`<button type="button" class="danger-link" data-action="status" data-section="orders" data-status="cancelled" data-id="${e(item.id)}">Отменить</button>`:''}</article>`;
+      if (section==='bookings') return `<article class="panel record-card"><div class="record-heading"><h2>Бронь № ${number}</h2>${badge}</div>
+      <p>${item.whole?'Весь ресторан':'Стол № '+e(item.table)} · ${item.guests} гостей</p><p>${e(item.start.replace('T',' '))} — ${e(item.end.replace('T',' '))}</p>
+      ${item.comment?`<p class="quiet">${e(item.comment)}</p>`:''}
+      ${item.status==='confirmed'&&item.start>restaurantNow(state.settings.timezone)?`<button type="button" class="danger-link ms-0" data-action="status" data-section="bookings" data-status="cancelled" data-id="${e(item.id)}">Отменить бронирование</button>`:''}</article>`;
+      return `<article class="panel record-card"><div class="record-heading"><span class="eyebrow">ВОПРОС № ${number}</span>${badge}</div>
+      <h2><a href="${path}">${e(item.text)}</a></h2><a class="btn-secondary" href="${path}">Посмотреть ответ</a></article>`;
+    });
+  }
+  return `<div class="record-grid">${cards.join('')||'<section class="panel empty-state"><h2>Здесь пока тихо</h2><p>Начните диалог с AI-администратором — поможем с вашими планами.</p><a class="btn-secondary" href="/">Начать диалог</a></section>'}</div>`;
+}
 function render() {
   const account=user(state);
   const [,route,section]=location.pathname.split('/');
   const mine=route==='my';
   let content;
-  if (!route) content=home(state,current(state),draftView,customer(account));
-  else if (route==='login'||route==='register') content=auth(route==='register');
+  if (!route) content=home(state,current(state),draftView,customer(account),Boolean(account&&customer(account)),menuFilter);
+  else if (route==='login'||route==='register') content=auth(route==='register',state.settings.title);
   else if (route==='admin'&&account?.role==='admin') content=`<section class="shell page-space"><h1>Администрирование</h1><div class="button-row">${button('Проверить настройки AI','check-ai')} ${button('Экспорт JSON','export')} ${button('Импорт JSON','import')}</div>${catalog('users')}</section>`;
-  else if (mine&&account&&customer(account)) content=`<section class="shell page-space"><h1>Мои обращения</h1><nav class="section-tabs">${['dialogs','orders','bookings','questions'].map(key=>tab('/my/'+key,key)).join('')}</nav>
-    ${section==='dialogs'?state.dialogs.filter(dialog=>own(dialog,account)&&dialog.messages.length).map(dialog=>`<p>${button(dialog.title,'open-dialog',dialog.id)}</p>`).join('')||'<p>Диалогов пока нет.</p>':statuses[section]?overview(section,account,true):''}</section>`;
+  else if (mine&&account&&customer(account)) content=`<section class="shell page-space"><div class="page-heading"><div><span class="eyebrow">ЛИЧНОЕ ПРОСТРАНСТВО</span><h1>Мои обращения</h1><p class="quiet">Ваши планы, заказы и разговоры — в одном месте.</p></div><a class="btn-primary" href="/">К AI-администратору</a></div>
+  <nav class="section-tabs" aria-label="Личный кабинет">${['dialogs','orders','bookings','questions'].map(key=>tab('/my/'+key,key)).join('')}</nav>${clientRecords(section,account)}</section>`;
   else if (route==='settings'&&(staff(account)||(account?.role==='kitchen'&&section==='orders'))) {
     const tabs=staff(account)?['settings','services','dishes','orders','bookings','questions']:['orders'];
     content=`<section class="shell page-space"><h1>${e(titles[section]??'Рабочий раздел')}</h1><nav class="section-tabs">${tabs.map(key=>tab('/settings/'+key,key)).join('')}</nav>
-    ${section==='settings'?settings(state.settings):['services','dishes'].includes(section)?catalog(section):statuses[section]?overview(section,account,false):''}</section>`;
+    ${section==='settings'?settings(state.settings):['services','dishes'].includes(section)?catalog(section):statuses[section]?overview(section,account):''}</section>`;
   } else if (statuses[route]&&section) {
     const item=get(state,route,decodeURIComponent(section));
-    if (item&&allowed(item,account,route)) content=`<section class="shell page-space">${detail(route,item,account)}</section>`;
+    if (item&&allowed(item,account,route)) content=`<section class="shell page-space"><a class="back-link" href="/${account.role==='client'?'my':'settings'}/${route}">← ${titles[route]}</a>${detail(route,item,account)}</section>`;
   }
-  root.innerHTML=`<header class="site-header"><div class="shell header-inner"><a class="brand" href="/"><span class="brand-mark">✦</span>${e(state.settings.title)}</a>
-  <button class="mobile-menu" data-action="menu" aria-expanded="false">Меню</button><nav class="main-nav"><a href="/">Мы предлагаем</a>
-  ${account?`${customer(account)?'<a href="/my/dialogs">Мои обращения</a>':''}${staff(account)?'<a href="/settings/settings">Настройки</a><a href="/settings/orders">Обработка заказов</a>':account.role==='kitchen'?'<a href="/settings/orders">Заказы</a>':''}
+  root.innerHTML=`<a class="skip-link" href="#main">Перейти к содержимому</a><header class="site-header"><div class="shell header-inner">
+  <a class="brand" href="/" aria-label="${e(state.settings.title)} — главная"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M10 5v8m-4-8v8c0 3 8 3 8 0V5M10 16v11M24 5c-5 4-7 12 0 12V5zm0 12v10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+  <span>${e(state.settings.title)}<small>РЕСТОРАН &amp; AI-АДМИНИСТРАТОР</small></span></a>
+  <button class="mobile-menu" data-action="menu" aria-expanded="false" aria-controls="main-nav">Меню <span aria-hidden="true">☰</span></button>
+  <nav class="main-nav" id="main-nav" aria-label="Главное меню">${customer(account)?`<a ${!route?'class="current" aria-current="page"':''} href="/">Мы предлагаем</a>`:''}
+  ${account?`${customer(account)?`<a ${mine?'class="current"':''} href="/my/dialogs">Мои обращения</a>`:''}${staff(account)?'<a href="/settings/settings">Настройки</a><a href="/settings/orders">Обработка заказов</a>':account.role==='kitchen'?'<a href="/settings/orders">Заказы</a>':''}
     ${account.role==='admin'?'<a href="/admin">Администрирование</a>':''}<div class="user-menu"><span>${e(account.name)}<small>${roles[account.role]}</small></span><button class="nav-logout" data-action="logout">Выйти</button></div>`:'<a href="/login">Войти</a><a class="nav-register" href="/register">Зарегистрироваться</a>'}</nav></div></header>
-  <div class="shell flash-stack" id="notice" role="status">${notice?`<p class="notice">${e(notice)}</p>`:''}</div>
-  <main>${content??'<section class="shell page-space"><h1>Раздел недоступен</h1><a href="/">На главную</a></section>'}</main>
-  <footer class="site-footer"><div class="shell footer-inner">Учебное демо. Записи хранятся в этом браузере. Оформление и роли демонстрационные.</div></footer>
-  <dialog class="app-dialog" id="modal"></dialog><input type="file" id="backup" accept=".json,application/json" hidden>`;
+  <main id="main">${content??'<section class="shell page-space"><h1>Раздел недоступен</h1><a href="/">На главную</a></section>'}</main>
+  <footer class="site-footer"><div class="shell footer-inner"><span class="footer-brand">${e(state.settings.title)}</span><span>${e(state.settings.address)}</span><span>${e(state.settings.phone)}</span><span class="quiet">Демо · данные хранятся в этом браузере</span></div></footer>
+  <div class="toast-message" id="notice" role="status" ${notice?'':'hidden'}>${notice?`<p class="mb-0">${e(notice)}</p>`:''}</div>
+  <dialog class="app-dialog" id="modal" aria-labelledby="modal-heading"></dialog><input type="file" id="backup" accept=".json,application/json" hidden>`;
+  if (!route) filterMenu();
   const messages=root.querySelector('.messages');
   if (messages) messages.scrollTop=messages.scrollHeight;
 }
 function flash(text) {
   notice=text;
   const target=root.querySelector('#notice');
-  if (target) target.innerHTML=`<p class="notice">${e(text)}</p>`;
+  if (target) {
+    target.hidden=false;
+    target.innerHTML=`<p class="mb-0">${e(text)}</p>`;
+  }
 }
 function modal(kind,id,manual) {
   const dialog=root.querySelector('#modal');
   const row=manual?get(state,kind==='order'?'orders':'bookings',id):null;
   const initial=kind==='order'&&id&&!manual ? {items:[{id,quantity:1}]} : {};
   dialog.dataset.manual=manual?'1':'';
-  dialog.innerHTML=`<div class="dialog-heading"><h2>${{order:'Заказ блюд',booking:'Бронирование',question:'Вопрос менеджеру'}[kind]}</h2>${button('Закрыть','close')}</div>${recordForm(kind,state,row??initial,manual)}`;
+  dialog.innerHTML=`<div class="dialog-heading"><h2 id="modal-heading">${{order:'Заказать блюда',booking:'Бронирование',question:'Вопрос менеджеру'}[kind]}</h2><button class="close-dialog" type="button" data-action="close" aria-label="Закрыть">×</button></div>${recordForm(kind,state,row??initial,manual)}`;
+  syncRecordForm(dialog.querySelector('form'));
   dialog.showModal();
 }
 function draftSave(data,kind,payload,dialog=current(data,true)) {
   const account=user(data);
   if (!customer(account)) fail('Действие недоступно.');
-  const details=kind==='order'?orderDetails(data,payload):kind==='booking'?bookingDetails(data,payload):null;
+  let details=null;
+  if (kind==='order') details=orderDetails(data,payload);
+  if (kind==='booking') {
+    if (payload.whole||payload.table) details=bookingDetails(data,payload);
+    else if (!availableTables(data,payload).length) fail('Нет свободных столов. Проверьте время и число гостей.');
+  }
   if (kind==='question'&&(!payload.text||typeof payload.text!=='string')) fail('Введите вопрос.');
   const id=uid();
   data.drafts.push({id,kind,payload,details,dialogId:dialog.id});
   say(dialog,'system',data.settings.assistant,'Проверьте карточку перед подтверждением.',id);
   return dialog.id;
+}
+function availableTables(data,payload,ignoreId) {
+  const candidates=payload.whole?[{id:''}]:data.tables;
+  return candidates.filter(table=>{
+    try {bookingDetails(data,{...payload,table:table.id},ignoreId);return true;}
+    catch {return false;}
+  }).map(table=>table.id);
 }
 function createRecord(data,kind,payload,details,account,dialog,id) {
   const section=kind==='order'?'orders':kind==='booking'?'bookings':'questions';
@@ -199,8 +270,11 @@ function confirmDraft(data,id) {
   say(dialog,'system',data.settings.assistant,'Подтверждено.');
   return 'Карточка подтверждена.';
 }
-const payloadFrom = fields => ({...fields,whole:fields.whole==='on',quantities:Object.fromEntries(Object.entries(fields)
-  .filter(([key])=>key.startsWith('dish-')).map(([key,value])=>[key.slice(5),value]))});
+const payloadFrom = fields => {
+  const {selectedOnly, ...payload}=fields;
+  return {...payload,whole:fields.whole==='on',quantities:Object.fromEntries(Object.entries(fields)
+    .filter(([key])=>key.startsWith('dish-')).map(([key,value])=>[key.slice(5),value]))};
+};
 
 async function sendToAi(dialogKey,messageKey) {
   const attempt=uid();
@@ -217,7 +291,7 @@ async function sendToAi(dialogKey,messageKey) {
   } catch (error) {flash(error.message);return;}
   if (!started) return;
   state=snapshot;
-  if (location.pathname==='/') render();
+  if (location.pathname==='/'&&!root.querySelector('dialog[open]')) render();
   const dialog=get(snapshot,'dialogs',dialogKey);
   const message=dialog.messages.find(entry=>entry.id===messageKey);
   let reply;
@@ -237,7 +311,7 @@ async function sendToAi(dialogKey,messageKey) {
         catch (error) {say(currentDialog,'system',data.settings.assistant,'Карточка не подготовлена. '+error.message);}
       }
     });
-    if (location.pathname==='/') {
+    if (location.pathname==='/'&&!root.querySelector('dialog[open]')) {
       const text=root.querySelector('.chat-composer textarea')?.value;
       render();
       if (text) root.querySelector('.chat-composer textarea').value=text;
@@ -375,6 +449,12 @@ root.addEventListener('click',async event=>{
     if (action==='menu') {
       control.setAttribute('aria-expanded',String(root.querySelector('.main-nav').classList.toggle('open')));return;
     }
+    if (action==='category') {
+      menuFilter.category=id;
+      filterMenu();
+      root.querySelector('.public-menu').scrollTop=0;
+      return;
+    }
     if (['order','booking','question'].includes(action)) {modal(action,id,manual);return;}
     if (action==='close') {root.querySelector('#modal').close();return;}
     if (action==='retry-chat') {const dialog=current(state);if (dialog) void sendToAi(dialog.id,id);return;}
@@ -395,11 +475,12 @@ root.addEventListener('click',async event=>{
     if (action==='availability') {
       const payload=payloadFrom(Object.fromEntries(new FormData(control.form)));
       const snapshot=await update();
-      let free=[];
-      for (const table of payload.whole?[{id:''}]:snapshot.tables) {
-        try {bookingDetails(snapshot,{...payload,table:table.id},control.form.dataset.id); free.push(table.id);} catch { /* Table is unavailable. */ }
-      }
-      control.form.querySelectorAll('input[name="table"]').forEach(input=>{input.disabled=!payload.whole&&!free.includes(input.value);});
+      const free=availableTables(snapshot,payload,control.form.dataset.id);
+      control.form.querySelectorAll('input[name="table"]').forEach(input=>{
+        input.disabled=payload.whole||!free.includes(input.value);
+        if (input.disabled) input.checked=false;
+        input.closest('label').querySelector('em').textContent=input.disabled?'Недоступен':'Свободен';
+      });
       control.form.querySelector('.availability-result').textContent=free.length?(payload.whole?'Ресторан доступен.':'Свободные столы: '+free.join(', ')):'Нет свободных мест. Проверьте время и число гостей.';
       return;
     }
@@ -408,14 +489,19 @@ root.addEventListener('click',async event=>{
     state=await update(data=>{
       const account=user(data);
       if (action==='new-dialog') {
-        const dialog={id:uid(),title:'Новый диалог',userId:account?.id,guest:account?undefined:guest,messages:[]};
-        data.dialogs.push(dialog);selectDialog(dialog.id);
+        selectDialog(createDialog(data,account).id);
       } else if (action==='service') {
         const service=get(data,'services',id);
         if (!service) fail('Услуга недоступна.');
         const dialog=current(data,true);
         say(dialog,'assistant',data.settings.assistant,[service.name,service.description,service.price].filter(Boolean).join('\n'));
         selectDialog(dialog.id);
+      } else if (action==='draft-table') {
+        const draft=get(data,'drafts',id);
+        if (draft?.kind!=='booking'||draft.result||draft.payload.whole||!own(get(data,'dialogs',draft.dialogId),account)) fail('Карточка недоступна.');
+        const table=control.dataset.table;
+        draft.details=bookingDetails(data,{...draft.payload,table});
+        draft.payload.table=table;
       } else if (action==='confirm') notice=confirmDraft(data,id);
       else if (action==='delete') {
         requireStaff(data);
@@ -457,17 +543,86 @@ function filter() {
       !normalize(item.dataset.search).includes(recordText);
   });
 }
+function filterMenu() {
+  const query=normalize(menuFilter.query);
+  let visible=0;
+  for (const group of root.querySelectorAll('[data-menu-group]')) {
+    let matches=0;
+    const categoryMatches=!menuFilter.category||group.dataset.menuGroup===menuFilter.category;
+    for (const dish of group.querySelectorAll('[data-search]')) {
+      dish.hidden=!categoryMatches||!normalize(dish.dataset.search).includes(query);
+      if (!dish.hidden) matches++;
+    }
+    group.hidden=matches===0;
+    group.querySelector('.menu-group-title span').textContent=matches;
+    visible+=matches;
+  }
+  for (const control of root.querySelectorAll('.menu-filter')) {
+    const selected=control.dataset.id===menuFilter.category;
+    control.classList.toggle('active',selected);
+    control.setAttribute('aria-pressed',String(selected));
+  }
+  const empty=root.querySelector('[data-menu-empty]');
+  if (empty) empty.hidden=visible>0||(!query&&!menuFilter.category);
+}
+function filterPicker(form) {
+  const query=normalize(form.querySelector('[data-filter="picker"]').value);
+  const selectedOnly=form.elements.selectedOnly.checked;
+  let visible=0;
+  for (const dish of form.querySelectorAll('[data-search]')) {
+    dish.hidden=!normalize(dish.dataset.search).includes(query)||(selectedOnly&&Number(dish.querySelector('input').value)<=0);
+    if (!dish.hidden) visible++;
+  }
+  form.querySelector('.picker-empty').hidden=visible>0;
+}
+function syncRecordForm(form) {
+  if (form.dataset.form==='draft-order') {
+    const takeaway=form.elements.fulfillment.value==='takeaway';
+    form.querySelector('[data-order-table]').hidden=takeaway;
+    form.elements.table.disabled=takeaway;
+    filterPicker(form);
+  } else if (form.dataset.form==='draft-booking') {
+    const whole=form.elements.whole.checked;
+    form.querySelector('[data-table-plan]').hidden=whole;
+    form.querySelector('[data-whole-note]').hidden=!whole;
+    for (const input of form.querySelectorAll('input[name="table"]')) {
+      input.disabled=whole;
+      input.closest('label').querySelector('em').textContent='Выбрать';
+    }
+  }
+}
 root.addEventListener('input',event=>{
-  const {filter:scope}=event.target.dataset;
-  if (['public','picker','catalog'].includes(scope)) {
-    const container=scope==='picker'?event.target.closest('form'):root;
-    container.querySelectorAll('[data-search]').forEach(item=>{item.hidden=!normalize(item.dataset.search).includes(normalize(event.target.value));});
+  const target=event.target;
+  const {filter:scope}=target.dataset;
+  if (scope==='public') {
+    menuFilter.query=target.value;
+    filterMenu();
+  } else if (scope==='catalog') {
+    root.querySelectorAll('[data-search]').forEach(item=>{item.hidden=!normalize(item.dataset.search).includes(normalize(target.value));});
+  } else if (scope==='picker'||(target.form?.dataset.form==='draft-order'&&(target.name==='selectedOnly'||target.name.startsWith('dish-')))) {
+    filterPicker(target.form);
+  }
+  if (target.matches('.chat-composer textarea')) {
+    target.style.height='auto';
+    target.style.height=Math.min(140,target.scrollHeight)+'px';
   }
   if (['records','status','date','paid','fulfillment','channel'].includes(scope)) filter();
 });
+root.addEventListener('keydown',event=>{
+  if (event.target.matches('.chat-composer textarea')&&event.key==='Enter'&&!event.shiftKey&&!event.isComposing) {
+    event.preventDefault();
+    if (event.target.value.trim()) event.target.form.requestSubmit();
+  }
+});
 root.addEventListener('change',async event=>{
-  if (event.target.name==='start'||event.target.name==='end'||event.target.name==='guests'||event.target.name==='whole') {
-    event.target.form.querySelectorAll('[name="table"]').forEach(input=>{input.disabled=false;});
+  const {name,form}=event.target;
+  if (form?.dataset.form==='draft-booking'&&['start','end','guests','whole'].includes(name)) {
+    if (name==='start'&&form.elements.start.value) form.elements.end.value=addHours(form.elements.start.value);
+    syncRecordForm(form);
+    form.querySelector('.availability-result').textContent='Параметры изменились. Проверьте доступность ещё раз.';
+  }
+  if (form?.dataset.form==='draft-order'&&name==='fulfillment') {
+    syncRecordForm(form);
   }
   if (event.target.id!=='backup'||!event.target.files[0]) return;
   try {
