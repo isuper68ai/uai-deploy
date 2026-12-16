@@ -1,0 +1,16 @@
+{% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token }}">{% endmacro %}
+{% macro user_fields() %}
+<div class="field"><label for="name">Имя</label><input id="name" name="name" required maxlength="100" autocomplete="name" value="{{ request.form.get('name','') }}"></div>
+<div class="field"><label for="login">Логин</label><input id="login" name="login" required minlength="3" maxlength="50" autocomplete="username" value="{{ request.form.get('login','') }}"><small>Для обозначения пользователя. Вход — по логину, телефону или e-mail.</small></div>
+<div class="field"><label for="password">Пароль</label><input id="password" name="password" type="password" required minlength="6" maxlength="200" autocomplete="new-password"><small>Не менее 6 символов.</small></div>
+<div class="field"><label for="phone">Телефон</label><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+7 999 123-45-67" value="{{ request.form.get('phone','') }}"></div>
+<div class="field"><label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="email" value="{{ request.form.get('email','') }}"><small>Обязателен хотя бы один контакт: телефон или e-mail.</small></div>
+{% endmacro %}
+{% macro badge(status, labels) %}<span class="status status-{{ status }}">{{ labels.get(status,status) }}</span>{% endmacro %}
+{% macro empty(title='Пока ничего нет', text='Здесь появятся новые записи.') %}<div class="empty-state"><span class="empty-symbol" aria-hidden="true">◇</span><h3>{{ title }}</h3><p>{{ text }}</p></div>{% endmacro %}
+{% macro tabs(section) %}
+<nav class="section-tabs" aria-label="Обработка заказов">
+{% for key,label in [('menu','Меню'),('orders','Заказы'),('bookings','Бронирования'),('questions','Вопросы клиентов')] %}
+{% if user.role!='kitchen' or key=='orders' %}<a href="{{ url_for('web.workspace',section=key) }}" class="{{ 'active' if section==key }}" {% if section==key %}aria-current="page"{% endif %}>{{ label }}</a>{% endif %}
+{% endfor %}</nav>
+{% endmacro %}

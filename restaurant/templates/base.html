@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <meta name="description" content="{{ config.title }} — ресторан и ваш персональный AI-администратор">
+  <title>{% block title %}{{ config.title }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static',filename='vendor/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
+  <script src="{{ url_for('static',filename='app.js') }}" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}" data-timezone="{{ config.timezone }}">
+<a class="skip-link" href="#main">Перейти к содержимому</a>
+<header class="site-header">
+  <div class="shell header-inner">
+    <a class="brand" href="{{ url_for('web.home') }}" aria-label="{{ config.title }} — главная">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M10 5v8m-4-8v8c0 3 8 3 8 0V5M10 16v11M24 5c-5 4-7 12 0 12V5zm0 12v10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+      <span>{{ config.title }}<small>РЕСТОРАН & AI-АДМИНИСТРАТОР</small></span>
+    </a>
+    <button class="mobile-menu" type="button" aria-expanded="false" aria-controls="main-nav">Меню <span aria-hidden="true">☰</span></button>
+    <nav id="main-nav" class="main-nav" aria-label="Главное меню">
+      {% if not user or user.role != 'kitchen' %}
+      <a class="{{ 'current' if request.endpoint == 'web.home' }}" href="{{ url_for('web.home') }}">Мы предлагаем</a>
+      {% endif %}
+      {% if user %}
+        {% if user.role != 'kitchen' %}<a class="{{ 'current' if request.endpoint == 'web.my_records' }}" href="{{ url_for('web.my_records',section='dialogs') }}">Мои обращения</a>{% endif %}
+        {% if is_staff %}<a class="{{ 'current' if request.endpoint == 'web.workspace' and request.view_args.section == 'ai' }}" href="{{ url_for('web.workspace',section='ai') }}">Настройки</a><a class="{{ 'current' if request.endpoint == 'web.workspace' and request.view_args.section in ['menu','orders','bookings','questions'] }}" href="{{ url_for('web.workspace',section='orders') }}">Обработка заказов</a>{% endif %}
+        {% if user.role == 'admin' %}<a class="{{ 'current' if request.path.startswith('/admin') }}" href="{{ url_for('web.administration') }}">Администрирование</a>{% endif %}
+        {% if user.role == 'kitchen' %}<a class="current" href="{{ url_for('web.workspace',section='orders') }}">Заказы</a>{% endif %}
+        <div class="user-menu"><span>{{ user.name }}<small>{{ roles[user.role] }}</small></span><form action="{{ url_for('web.logout') }}" method="post"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="nav-logout">Выйти</button></form></div>
+      {% else %}
+        <a href="{{ url_for('web.login') }}">Войти</a>
+        <a class="nav-register" href="{{ url_for('web.register') }}">Зарегистрироваться</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>
+<main id="main">
+{% with alerts=get_flashed_messages(with_categories=true) %}{% if alerts %}<div class="shell flash-stack" aria-live="polite">{% for category,text in alerts %}<div class="notice {{ category }}">{{ text }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+{% block content %}{% endblock %}
+</main>
+<footer class="site-footer"><div class="shell footer-inner"><span class="footer-brand">{{ config.title }}</span><span>{{ config.address }}</span><span>{{ config.phone }}</span></div></footer>
+<div id="toast" class="toast-message" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
