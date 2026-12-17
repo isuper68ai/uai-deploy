@@ -60,3 +60,9 @@
 4. Открыть основной домен в приватном окне без входа. Пройти заказ, бронь и AI-диалог, проверить ответ при исчерпании тестовой квоты и вернуть рабочий лимит. Записать в README команды запуска, ссылки на репозиторий и сайт, лимиты AI и порядок возврата к предыдущему стабильному развёртыванию.
 
 Готово, когда демо и исходники доступны по своим публичным ссылкам. [Vite на Vercel](https://vercel.com/docs/frameworks/frontend/vite) · [Откат развёртывания](https://vercel.com/docs/instant-rollback)
+
+## Автоматический деплой Production
+
+Workflow `.github/workflows/production.yml` проверяет pull request в `main` и каждый push в `main`. После успешных проверок push может запустить сборку Vercel CLI и загрузку готовых артефактов в Production. Встроенный Git-деплой Vercel для `main` отключён через `git.deploymentEnabled` в корневом `vercel.json` и в конфигурации каталога `frontend/`. Git-интеграция для Preview остаётся включённой.
+
+Перед merge настройте в GitHub **Settings → Environments → production** и добавьте три секрета этого окружения. `VERCEL_TOKEN` — токен Vercel с доступом к команде проекта. `VERCEL_ORG_ID` — ID команды Vercel. `VERCEL_PROJECT_ID` — Project ID проекта `warm-evening`. Ограничьте окружение веткой `main`. Ключ OpenAI и настройки Redis задаются в Vercel.

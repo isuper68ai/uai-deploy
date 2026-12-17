@@ -271,7 +271,8 @@ function confirmDraft(data,id) {
   return 'Карточка подтверждена.';
 }
 const payloadFrom = fields => {
-  const {selectedOnly, ...payload}=fields;
+  const payload={...fields};
+  delete payload.selectedOnly;
   return {...payload,whole:fields.whole==='on',quantities:Object.fromEntries(Object.entries(fields)
     .filter(([key])=>key.startsWith('dish-')).map(([key,value])=>[key.slice(5),value]))};
 };

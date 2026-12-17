@@ -1,4 +1,10 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  },
   "functions": {"api/chat.js": {"maxDuration":30}},
   "rewrites": [
     {"source": "/((?!api/|assets/|vendor/|style\\.css|restaurant\\.png).*)", "destination": "/index.html"}
