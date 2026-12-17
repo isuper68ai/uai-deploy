@@ -18,3 +18,4 @@ dist/
 *.sqlite3-shm
 /README.md
 start-frontend.bat
+Prompt_from_lesson.txt

@@ -320,7 +320,7 @@ async function sendToAi(dialogKey,messageKey) {
   } catch (error) {flash(error.message);}
 }
 
-async function submit(event) {
+async function submit1(event) {
   const target=event.target;
   const action=target.dataset.form;
   if (!action) return;
